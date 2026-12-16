@@ -1,6 +1,6 @@
 package com.labourproject.project.service.impl;
 
-import com.labourproject.project.dao.*;
+import com.labourproject.project.repositories.*;
 import com.labourproject.project.dto.request.ReviewRequest;
 import com.labourproject.project.dto.response.ReviewResponse;
 import com.labourproject.project.dto.response.WorkerRatingResponse;
@@ -8,25 +8,31 @@ import com.labourproject.project.entity.*;
 import com.labourproject.project.service.ReviewService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
-
+import com.labourproject.project.rag.RAGIngestionService;
 @Service
 public class ReviewServiceImpl implements ReviewService {
 
-    @Autowired
+    private static final Logger log = LoggerFactory.getLogger(ReviewServiceImpl.class);
+
     private ReviewRepository reviewRepository;
-
-    @Autowired
     private JobRequestRepository jobRequestRepository;
-
-    @Autowired
     private UserRepository userRepository;
-
-    @Autowired
     private WorkerRepository workerRepository;
+    private final RAGIngestionService ragIngestionService;
 
+     public ReviewServiceImpl(ReviewRepository reviewRepository, JobRequestRepository jobRequestRepository,
+            UserRepository userRepository, WorkerRepository workerRepository, RAGIngestionService ragIngestionService) {
+        this.reviewRepository = reviewRepository;
+        this.jobRequestRepository = jobRequestRepository;
+        this.userRepository = userRepository;
+        this.workerRepository = workerRepository;
+        this.ragIngestionService = ragIngestionService;
+    }
   
     @Override
     public ReviewResponse submitReview(int jobRequestId,
@@ -90,8 +96,18 @@ public class ReviewServiceImpl implements ReviewService {
         review.setCreatedAt(LocalDateTime.now());
         reviewRepository.save(review);
 
+         try {
+        ragIngestionService.indexWorker(
+            worker.getId()
+        );
+        } catch (Exception e) {
+            log.warn("RAG indexing failed after review: {}",
+                    e.getMessage());
+        }
         return mapToResponse(review);
     }
+
+   
 
     @Override
     public WorkerRatingResponse getWorkerRatings(

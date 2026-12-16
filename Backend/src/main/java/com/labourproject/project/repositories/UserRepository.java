@@ -1,4 +1,4 @@
-package com.labourproject.project.dao;
+package com.labourproject.project.repositories;
 
 import com.labourproject.project.entity.User;
 

@@ -1,17 +1,19 @@
 package com.labourproject.project.dto.request;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+
 public class CompleteProfileRequest {
-    private String email;
     private String role;
+
+    @NotBlank(message = "Phone number is required")
+    @Pattern(regexp = "^[0-9]{10}$", message = "Phone number must be exactly 10 digits")
     private String phone;
     private String tradeCategory;
     private int experienceYears;
     private String serviceArea;
 
     public CompleteProfileRequest() {}
-
-    public String getEmail() { return email; }
-    public void setEmail(String email) { this.email = email; }
 
     public String getRole() { return role; }
     public void setRole(String role) { this.role = role; }

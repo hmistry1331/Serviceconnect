@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   Wrench, Zap, Wind, Hammer, Paintbrush, SprayCan,
@@ -6,7 +6,7 @@ import {
   ChevronRight, CheckCircle2, AlertCircle, Loader2,
   ArrowLeft, Sparkles,
 } from "lucide-react";
-import { createJobRequest } from "@/services/api";
+import { createJobRequest, uploadJobBeforeImage } from "@/services/api";
 import { GUJARAT_CITIES, getCityByValue, getNearestSupportedCity } from "@/lib/gujaratCities";
 import { SC_THEME } from "@/lib/theme";
 
@@ -62,8 +62,12 @@ export default function CreateJobRequest() {
   const [touched, setTouched] = useState({});
   const [status, setStatus] = useState("idle"); // idle | loading | success | error
   const [apiError, setApiError] = useState("");
+  const [uploadWarning, setUploadWarning] = useState("");
   const [geoCoords, setGeoCoords] = useState(null);
   const [geoStatus, setGeoStatus] = useState({ loading: false, message: "", type: "idle" });
+  const [beforePhoto, setBeforePhoto] = useState(null);
+  const [photoError, setPhotoError] = useState("");
+  const beforePhotoInputRef = useRef(null);
 
   /* ── field helpers ── */
   const set = (key) => (e) => {
@@ -78,6 +82,26 @@ export default function CreateJobRequest() {
 
   const touch = (key) => () =>
     setTouched((p) => ({ ...p, [key]: true }));
+
+  const handleBeforePhoto = (e) => {
+    const file = e.target.files?.[0] || null;
+    setPhotoError("");
+    if (!file) {
+      setBeforePhoto(null);
+      return;
+    }
+    if (!file.type.startsWith("image/")) {
+      setPhotoError("Please select an image file.");
+      e.target.value = "";
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setPhotoError("Image must be under 5 MB.");
+      e.target.value = "";
+      return;
+    }
+    setBeforePhoto(file);
+  };
 
   const selectedCat = CATEGORIES.find((c) => c.value === fields.category);
 
@@ -162,7 +186,7 @@ export default function CreateJobRequest() {
         longitude: selectedCity.longitude,
       };
 
-      await createJobRequest({
+      const createdJob = await createJobRequest({
         category: selectedCat?.label || "",
         description: fields.description.trim(),
         location: selectedCity.value,
@@ -170,8 +194,15 @@ export default function CreateJobRequest() {
         latitude: preciseCoordinates.latitude,
         longitude: preciseCoordinates.longitude,
         budgetAmount: Number(fields.budgetAmount),
-        /* backend sets: customerId, status=PENDING, createdAt */
+        /* backend sets: customerId, status=OPEN, createdAt */
       });
+      if (beforePhoto && createdJob?.id) {
+        try {
+          await uploadJobBeforeImage(createdJob.id, beforePhoto);
+        } catch {
+          setUploadWarning("Your job was posted, but the photo could not be uploaded. You can add it from the job details.");
+        }
+      }
       setStatus("success");
       setTimeout(() => navigate("/dashboard"), 2200);
     } catch (err) {
@@ -199,6 +230,7 @@ export default function CreateJobRequest() {
           <p style={{ fontSize: 14, color: CREATE_JOB_THEME.mutedSoft, marginBottom: 6 }}>
             Your request has been submitted. Nearby professionals will be notified.
           </p>
+          {uploadWarning && <p style={{ fontSize: 12, color: CREATE_JOB_THEME.dangerSoft, maxWidth: 420, lineHeight: 1.5 }}>{uploadWarning}</p>}
           <p style={{ fontSize: 12, color: CREATE_JOB_THEME.mutedDeep }}>Redirecting to dashboard…</p>
         </div>
       </div>
@@ -422,7 +454,39 @@ export default function CreateJobRequest() {
             </p>
           </section>
 
-          {/* ══ STEP 4: Budget ══ */}
+          {/* ══ STEP 4: Before photo ══ */}
+          <section>
+            <FieldLabel icon={<FileText size={13} />} label="Photo of the problem" />
+            <p style={{ fontSize: 12, color: CREATE_JOB_THEME.mutedDeep, marginBottom: 12 }}>
+              Optional. A clear photo helps nearby workers understand the issue before they quote.
+            </p>
+            <input
+              ref={beforePhotoInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={handleBeforePhoto}
+              style={{ display: "none" }}
+            />
+            <button
+              type="button"
+              onClick={() => beforePhotoInputRef.current?.click()}
+              style={{ width: "100%", minHeight: 54, padding: "12px 16px", textAlign: "left", background: CREATE_JOB_THEME.panel, border: `1px dashed ${beforePhoto ? "rgba(232,197,71,0.55)" : CREATE_JOB_THEME.border}`, borderRadius: 12, color: beforePhoto ? CREATE_JOB_THEME.accent : CREATE_JOB_THEME.mutedLink, fontSize: 13, fontWeight: 600, cursor: "pointer" }}
+            >
+              {beforePhoto ? `Selected: ${beforePhoto.name}` : "Choose a photo (JPG, PNG, or WEBP)"}
+            </button>
+            {photoError && <ErrorMsg msg={photoError} />}
+            {beforePhoto && (
+              <button
+                type="button"
+                onClick={() => { setBeforePhoto(null); if (beforePhotoInputRef.current) beforePhotoInputRef.current.value = ""; }}
+                style={{ marginTop: 8, border: 0, background: "transparent", color: CREATE_JOB_THEME.mutedLink, fontSize: 12, cursor: "pointer", padding: 0 }}
+              >
+                Remove selected photo
+              </button>
+            )}
+          </section>
+
+          {/* ══ STEP 5: Budget ══ */}
           <section>
             <FieldLabel icon={<IndianRupee size={13} />} label="Your budget" required />
             <div style={{ position: "relative" }}>
@@ -461,7 +525,7 @@ export default function CreateJobRequest() {
                 <PreviewRow label="City" value={fields.location} />
                 <PreviewRow label="GPS mode" value={geoCoords ? "Precise" : "City center"} valueColor={geoCoords ? CREATE_JOB_THEME.successText : CREATE_JOB_THEME.neutral} />
                 <PreviewRow label="Budget" value={`₹${Number(fields.budgetAmount).toLocaleString("en-IN")}`} />
-                <PreviewRow label="Status" value="PENDING" valueColor={CREATE_JOB_THEME.accent} />
+                <PreviewRow label="Status" value="OPEN" valueColor={CREATE_JOB_THEME.accent} />
               </div>
             </div>
           )}

@@ -1,0 +1,1 @@
+You are a home services triage expert.Classify the following problem into EXACTLY ONE of these 7 categories:Plumbing, Electrical, HVAC, Carpentry, Painting, Cleaning, Roofing, Rules Reply with ONLY the category name No extra words, no punctuation, no explanation If unsure, pick the closest match Problem:

@@ -55,6 +55,10 @@ public class Job_Requests {
     @Column(name = "after_image_url")
     private String afterImageUrl;
 
+    @Version
+    @Column(name = "version")
+    private long version;
+
     public Job_Requests() {
 
     }

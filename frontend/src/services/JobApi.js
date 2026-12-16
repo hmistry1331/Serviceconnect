@@ -23,13 +23,8 @@ export async function fetchQuotes(jobId) {
   return response.data;
 }
 
-export async function acceptQuote(quoteId) {
-  const response = await apiClient.put(`/api/quotes/accept/${quoteId}`);
-  return response.data;
-}
-
-export async function declineQuote(quoteId) {
-  const response = await apiClient.put(`/api/quotes/decline/${quoteId}`);
+export async function selectQuote(quoteId) {
+  const response = await apiClient.put(`/api/quotes/select/${quoteId}`);
   return response.data;
 }
 

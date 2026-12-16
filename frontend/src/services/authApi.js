@@ -35,6 +35,9 @@ export function buildGoogleOAuthUrl() {
     return null;
   }
 
+  const state = crypto.randomUUID();
+  sessionStorage.setItem("google_oauth_state", state);
+
   const params = new URLSearchParams({
     client_id: clientId,
     redirect_uri: redirectUri,
@@ -42,6 +45,7 @@ export function buildGoogleOAuthUrl() {
     scope: "openid email profile",
     access_type: "offline",
     prompt: "consent",
+    state,
   });
 
   return `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;

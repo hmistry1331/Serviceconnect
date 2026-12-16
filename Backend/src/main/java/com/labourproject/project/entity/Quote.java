@@ -4,7 +4,9 @@ import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "quotes")
+@Table(name = "quotes", uniqueConstraints = {
+        @UniqueConstraint(name = "uk_quotes_job_worker", columnNames = {"job_request_id", "worker_id"})
+})
 public class Quote {
 
     @Id
@@ -36,6 +38,10 @@ public class Quote {
 
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
+
+    @Version
+    @Column(name = "version")
+    private long version;
 
     
     public Quote() {}

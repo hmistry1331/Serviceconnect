@@ -6,15 +6,15 @@ import {
   apiUploadJobImage,
   fetchJobs,
   fetchQuotes,
-  acceptQuote,
-  declineQuote
+  selectQuote
 } from "../services/JobApi";
 
 function getStatusStyle(status) {
   const map = {
     PENDING:        { bg: "rgba(139,92,246,0.12)", border: "rgba(139,92,246,0.3)",   color: "#a78bfa" },
-    ACCEPTED:       { bg: "rgba(16,185,129,0.12)", border: "rgba(16,185,129,0.3)",   color: "#34d399" },
-    QUOTE_RECEIVED: { bg: "rgba(232,197,71,0.12)", border: "rgba(232,197,71,0.3)",   color: "#e8c547" },
+    OPEN:           { bg: "rgba(139,92,246,0.12)", border: "rgba(139,92,246,0.3)",   color: "#a78bfa" },
+    QUOTES_AVAILABLE: { bg: "rgba(232,197,71,0.12)", border: "rgba(232,197,71,0.3)", color: "#e8c547" },
+    ASSIGNED:       { bg: "rgba(16,185,129,0.12)", border: "rgba(16,185,129,0.3)",   color: "#34d399" },
     IN_PROGRESS:    { bg: "rgba(59,130,246,0.12)", border: "rgba(59,130,246,0.3)",   color: "#60a5fa" },
     COMPLETED:      { bg: "rgba(16,185,129,0.12)", border: "rgba(16,185,129,0.3)",   color: "#34d399" },
     CANCELLED:      { bg: "rgba(248,113,113,0.12)", border: "rgba(248,113,113,0.3)", color: "#f87171" },
@@ -69,7 +69,7 @@ export default function JobRequestDetail() {
       setBeforeUrl(found.beforeImageUrl || found.before_image_url || "");
       setAfterUrl(found.afterImageUrl   || found.after_image_url  || "");
 
-      if (!isWorker && found.status === "QUOTE_RECEIVED") {
+      if (!isWorker && ["OPEN", "PENDING", "QUOTES_AVAILABLE", "QUOTE_RECEIVED"].includes(found.status)) {
         const quoteRes = await fetchQuotes(jobId);
         setQuotes(Array.isArray(quoteRes) ? quoteRes : []);
       }
@@ -118,22 +118,11 @@ export default function JobRequestDetail() {
     }
   }, [token, jobId]);
 
-  const handleAcceptQuote = useCallback(async (quoteId) => {
+  const handleSelectQuote = useCallback(async (quoteId) => {
     try {
-      const res = await acceptQuote(quoteId);
+      const res = await selectQuote(quoteId);
       if (!res) throw new Error("Failed to accept quote");
-      toast.success("Quote accepted! Job is now In Progress!");
-      await fetchData();
-    } catch (err) { toast.error(err.message); }
-    finally { setActionId(null); }
-  }, [token, jobId, fetchData]);
-
-  const handleDeclineQuote = useCallback(async (quoteId) => {
-    try {
-      setActionId(quoteId);
-      const res= await declineQuote(quoteId);
-      if (!res) throw new Error("Failed to decline quote");
-      toast.success("Quote declined!");
+      toast.success("Worker selected! They can now start the job.");
       await fetchData();
     } catch (err) { toast.error(err.message); }
     finally { setActionId(null); }
@@ -153,7 +142,7 @@ export default function JobRequestDetail() {
   const statusStyle     = getStatusStyle(job.status);
   const userRole        = (localStorage.getItem("role") || "").toUpperCase();
   const isWorker        = userRole.includes("WORKER") || userRole.includes("PROFESSIONAL");
-  const canUploadBefore = !isWorker && job.status === "PENDING";
+  const canUploadBefore = !isWorker && ["OPEN", "PENDING"].includes(job.status);
   const canUploadAfter  =  isWorker && job.status === "COMPLETED";
   const showPhotosCard  = canUploadBefore || canUploadAfter || !!beforeUrl || !!afterUrl;
 
@@ -244,6 +233,9 @@ export default function JobRequestDetail() {
                   {[
                     { label: "LOCATION", value: job.customerLocation || "—",          color: "#ffffff" },
                     { label: "BUDGET",   value: `₹${job.budgetAmount}`,               color: "#e8c547" },
+                    ...(job.agreedAmount != null
+                      ? [{ label: "AGREED PRICE", value: `₹${job.agreedAmount}`, color: "#34d399" }]
+                      : []),
                     { label: "POSTED",   value: timeAgo(job.createdAt),               color: "#ffffff" },
                     { label: "WORKER",   value: job.workerName || "Not assigned yet", color: job.workerName ? "#34d399" : "#5a8080" },
                   ].map((item) => (
@@ -383,7 +375,7 @@ export default function JobRequestDetail() {
             <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
 
               {/* Quotes */}
-              {job.status === "QUOTE_RECEIVED" && (
+              {["OPEN", "PENDING", "QUOTES_AVAILABLE", "QUOTE_RECEIVED"].includes(job.status) && (
                   <div>
                     <p style={{ color: "#5a8080", fontSize: "11px", fontWeight: 700,
                       letterSpacing: "0.08em", marginBottom: "14px" }}>
@@ -443,7 +435,7 @@ export default function JobRequestDetail() {
 
                                 <div style={{ display: "flex", gap: "10px" }}>
                                   <button
-                                      onClick={() => handleAcceptQuote(quote.id)}
+                                      onClick={() => handleSelectQuote(quote.id)}
                                       disabled={actionId === quote.id}
                                       style={{
                                         flex: 1, height: "44px",
@@ -452,18 +444,7 @@ export default function JobRequestDetail() {
                                         color: "#020b0b", fontSize: "13px", fontWeight: 800,
                                         cursor: actionId === quote.id ? "not-allowed" : "pointer",
                                       }}>
-                                    {actionId === quote.id ? "Processing..." : "✓ Accept Quote"}
-                                  </button>
-                                  <button
-                                      onClick={() => handleDeclineQuote(quote.id)}
-                                      disabled={actionId === quote.id}
-                                      style={{
-                                        flex: 1, height: "44px", background: "transparent",
-                                        border: "1px solid rgba(248,113,113,0.35)", borderRadius: "10px",
-                                        color: "#f87171", fontSize: "13px", fontWeight: 700,
-                                        cursor: actionId === quote.id ? "not-allowed" : "pointer",
-                                      }}>
-                                    Decline
+                                    {actionId === quote.id ? "Processing..." : "✓ Select Worker"}
                                   </button>
                                 </div>
                               </div>
@@ -474,7 +455,7 @@ export default function JobRequestDetail() {
               )}
 
               {/* Status cards */}
-              {job.status === "PENDING" && (
+              {["OPEN", "PENDING"].includes(job.status) && (
                   <div style={{ background: "#0d1a1a", border: "0.5px solid #1a3333",
                     borderRadius: "16px", padding: "48px 24px", textAlign: "center" }}>
                     <div style={{ fontSize: "44px", marginBottom: "14px" }}>⏳</div>
@@ -487,15 +468,15 @@ export default function JobRequestDetail() {
                   </div>
               )}
 
-              {job.status === "ACCEPTED" && (
+              {job.status === "ASSIGNED" && (
                   <div style={{ background: "#0d1a1a", border: "0.5px solid rgba(16,185,129,0.3)",
                     borderRadius: "16px", padding: "48px 24px", textAlign: "center" }}>
                     <div style={{ fontSize: "44px", marginBottom: "14px" }}>✅</div>
                     <p style={{ color: "#34d399", fontSize: "15px", fontWeight: 700, margin: "0 0 8px" }}>
-                      Worker Accepted
+                      Worker Assigned
                     </p>
                     <p style={{ color: "#8aa8a8", fontSize: "13px", margin: 0 }}>
-                      Waiting for the worker to send their quote.
+                      The selected worker can now start your job.
                     </p>
                   </div>
               )}

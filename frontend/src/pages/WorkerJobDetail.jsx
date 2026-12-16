@@ -24,9 +24,10 @@ function fmtDate(d) {
 
 // ─── Status config ────────────────────────────
 const STATUS_CFG = {
+  OPEN:           { color: "#a78bfa", bg: "rgba(139,92,246,0.12)",  border: "rgba(139,92,246,0.3)"  },
   PENDING:        { color: "#a78bfa", bg: "rgba(139,92,246,0.12)",  border: "rgba(139,92,246,0.3)"  },
-  ACCEPTED:       { color: "#e8c547", bg: "rgba(232,197,71,0.12)",  border: "rgba(232,197,71,0.3)"  },
-  QUOTE_RECEIVED: { color: "#60a5fa", bg: "rgba(59,130,246,0.12)",  border: "rgba(59,130,246,0.3)"  },
+  QUOTES_AVAILABLE: { color: "#60a5fa", bg: "rgba(59,130,246,0.12)", border: "rgba(59,130,246,0.3)" },
+  ASSIGNED:       { color: "#e8c547", bg: "rgba(232,197,71,0.12)",  border: "rgba(232,197,71,0.3)"  },
   IN_PROGRESS:    { color: "#34d399", bg: "rgba(16,185,129,0.12)",  border: "rgba(16,185,129,0.3)"  },
   COMPLETED:      { color: "#34d399", bg: "rgba(16,185,129,0.12)",  border: "rgba(16,185,129,0.3)"  },
   CANCELLED:      { color: "#f87171", bg: "rgba(248,113,113,0.12)", border: "rgba(248,113,113,0.3)" },
@@ -122,7 +123,7 @@ export default function WorkerJobDetail() {
 
     try {
       setQuoteLoading(true);
-      const res = await submitQuote(jobId, price, quoteMsg.trim());
+      await submitQuote(jobId, price, quoteMsg.trim());
       toast.success("Quote sent to customer!");
       setQuotePrice("");
       setQuoteMsg("");
@@ -135,6 +136,11 @@ export default function WorkerJobDetail() {
   }, [quotePrice, quoteMsg, jobId, token, loadJob]);
 
   const handleUpdateStatus = useCallback(async (newStatus) => {
+    if (newStatus === "COMPLETED" && !job?.afterImageUrl) {
+      toast.error("Upload an after photo before marking this job as completed.");
+      return;
+    }
+
     try {
       setStatusLoading(true);
       await updateJobStatus(jobId, newStatus);
@@ -146,7 +152,7 @@ export default function WorkerJobDetail() {
     } finally {
       setStatusLoading(false);
     }
-  }, [token, jobId, loadJob]);
+  }, [jobId, job, loadJob]);
 
   const handleAfterImageUpload = useCallback(async (e) => {
     const file = e.target.files?.[0];
@@ -163,19 +169,22 @@ export default function WorkerJobDetail() {
 
     try {
       setImgUploading(true);
-      const fd = new FormData();
-      fd.append("file", file);
+      const imageUrl = await apiUploadJobImage(jobId, "after", file);
+      if (!imageUrl) {
+        throw new Error("The after photo upload did not return an image URL.");
+      }
 
-      await apiUploadJobImage(jobId, "after", file);
+      setJob((currentJob) => currentJob
+        ? { ...currentJob, afterImageUrl: imageUrl }
+        : currentJob);
       toast.success("After photo uploaded!");
-      await loadJob();
     } catch (err) {
-      toast.error(err.message);
+      toast.error(err.message || "Failed to upload after photo.");
     } finally {
       setImgUploading(false);
       e.target.value = "";
     }
-  }, [token, jobId, loadJob]);
+  }, [jobId]);
 
   // ── Loading ─────────────────────────────────
   if (loading) {
@@ -284,9 +293,14 @@ export default function WorkerJobDetail() {
                         value={job.customerName} />
               <InfoTile label="Location"
                         value={job.customerLocation} />
-              <InfoTile label="Budget"
+              <InfoTile label="Customer Budget"
                         value={`₹${job.budgetAmount}`}
                         valueColor="#e8c547" />
+              {job.agreedAmount != null && (
+                <InfoTile label="Agreed Quote"
+                          value={`₹${job.agreedAmount}`}
+                          valueColor="#34d399" />
+              )}
               <InfoTile label="Posted"
                         value={timeAgo(job.createdAt)} />
             </div>
@@ -294,9 +308,9 @@ export default function WorkerJobDetail() {
 
           {/* ════════════════════════════════════
             SECTION A — Submit Quote
-            Only shown when status = ACCEPTED
+            Only shown when status is open for quotes
         ════════════════════════════════════ */}
-          {status === "ACCEPTED" && (
+          {["OPEN", "PENDING"].includes(status) && (
               <div style={{
                 background: "#0d1a1a",
                 border: "1px solid rgba(232,197,71,0.25)",
@@ -387,9 +401,9 @@ export default function WorkerJobDetail() {
 
           {/* ════════════════════════════════════
             SECTION B — Quote Sent (waiting)
-            Shown when status = QUOTE_RECEIVED
+            Shown when status = QUOTES_AVAILABLE
         ════════════════════════════════════ */}
-          {status === "QUOTE_RECEIVED" && (
+          {status === "QUOTES_AVAILABLE" && (
               <div style={{
                 background: "#0d1a1a",
                 border: "0.5px solid rgba(59,130,246,0.3)",
@@ -401,8 +415,35 @@ export default function WorkerJobDetail() {
                   color: "#60a5fa", fontSize: 14,
                   margin: 0,
                 }}>
-                  ⏳ Quote sent! Waiting for customer to accept...
+                  ⏳ Quote sent! Waiting for the customer to select a worker...
                 </p>
+              </div>
+          )}
+
+          {status === "ASSIGNED" && (
+              <div style={{
+                background: "#0d1a1a",
+                border: "0.5px solid rgba(232,197,71,0.3)",
+                borderRadius: 14, padding: 20,
+                marginBottom: 20,
+              }}>
+                <SectionLabel text="Job Assigned to You" />
+                <p style={{ color: "#b0c8c8", fontSize: 13, marginBottom: 16 }}>
+                  The customer selected your quote. Start the job when you are ready.
+                </p>
+                <button
+                    onClick={() => handleUpdateStatus("IN_PROGRESS")}
+                    disabled={statusLoading}
+                    style={{
+                      width: "100%", height: 44,
+                      background: statusLoading ? "#0a3a2a" : "#e8c547",
+                      border: "none", borderRadius: 10,
+                      color: "#020b0b", fontSize: 13, fontWeight: 800,
+                      cursor: statusLoading ? "not-allowed" : "pointer",
+                    }}
+                >
+                  {statusLoading ? "Starting..." : "▶ Start Job"}
+                </button>
               </div>
           )}
 
@@ -423,24 +464,82 @@ export default function WorkerJobDetail() {
                   color: "#b0c8c8", fontSize: 13,
                   marginBottom: 16,
                 }}>
-                  Job is in progress! Mark it as completed
-                  when the work is done.
+                  Upload an after-work photo first. Once the upload succeeds,
+                  you can mark the job as completed.
                 </p>
+
+                <div style={{
+                  background: "#081212",
+                  border: "0.5px solid #1a3333",
+                  borderRadius: 10,
+                  padding: 16,
+                  marginBottom: 16,
+                }}>
+                  {job.afterImageUrl ? (
+                    <img
+                      src={job.afterImageUrl}
+                      alt="After work"
+                      style={{
+                        display: "block",
+                        width: "100%",
+                        maxHeight: 220,
+                        objectFit: "cover",
+                        borderRadius: 8,
+                        border: "0.5px solid #1a3333",
+                        marginBottom: 12,
+                      }}
+                    />
+                  ) : null}
+                  <label style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    minHeight: 84,
+                    borderRadius: 8,
+                    border: "1px dashed #1a3333",
+                    background: "rgba(232,197,71,0.04)",
+                    cursor: imgUploading ? "not-allowed" : "pointer",
+                    gap: 6,
+                  }}>
+                    <span style={{
+                      color: "#e8c547",
+                      fontSize: 12,
+                      fontWeight: 700,
+                    }}>
+                      {imgUploading
+                        ? "⏳ Uploading..."
+                        : job.afterImageUrl
+                          ? "📷 Replace After Photo"
+                          : "📷 Upload After Photo"}
+                    </span>
+                    <span style={{ color: "#8aa8a8", fontSize: 11 }}>
+                      Max 5MB · JPG, PNG, WebP
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      disabled={imgUploading}
+                      onChange={handleAfterImageUpload}
+                      style={{ display: "none" }}
+                    />
+                  </label>
+                </div>
 
                 <div style={{ display: "flex", gap: 10 }}>
                   <button
                       onClick={() =>
                           handleUpdateStatus("COMPLETED")}
-                      disabled={statusLoading}
+                      disabled={statusLoading || imgUploading || !job.afterImageUrl}
                       style={{
                         flex: 1, height: 44,
-                        background: statusLoading
+                        background: statusLoading || imgUploading || !job.afterImageUrl
                             ? "#0a3a2a" : "#e8c547",
                         border: "none", borderRadius: 10,
-                        color: statusLoading
-                            ? "#34d399" : "#020b0b",
+                        color: statusLoading || imgUploading || !job.afterImageUrl
+                            ? "#8aa8a8" : "#020b0b",
                         fontSize: 13, fontWeight: 800,
-                        cursor: statusLoading
+                        cursor: statusLoading || imgUploading || !job.afterImageUrl
                             ? "not-allowed" : "pointer",
                       }}
                   >
@@ -451,14 +550,14 @@ export default function WorkerJobDetail() {
                   <button
                       onClick={() =>
                           handleUpdateStatus("CANCELLED")}
-                      disabled={statusLoading}
+                      disabled={statusLoading || imgUploading}
                       style={{
                         height: 44, padding: "0 16px",
                         background: "transparent",
                         border: "1px solid rgba(248,113,113,0.35)",
                         borderRadius: 10, color: "#f87171",
                         fontSize: 13, fontWeight: 700,
-                        cursor: statusLoading
+                        cursor: statusLoading || imgUploading
                             ? "not-allowed" : "pointer",
                       }}
                   >
@@ -491,8 +590,8 @@ export default function WorkerJobDetail() {
                             value={fmtDate(job.updatedAt)} />
                   <InfoTile label="Customer"
                             value={job.customerName} />
-                  <InfoTile label="Final Budget"
-                            value={`₹${job.budgetAmount}`}
+                  <InfoTile label="Agreed Price"
+                            value={`₹${job.agreedAmount ?? job.budgetAmount}`}
                             valueColor="#e8c547" />
                 </div>
 

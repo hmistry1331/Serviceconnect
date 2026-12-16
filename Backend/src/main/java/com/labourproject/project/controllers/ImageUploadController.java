@@ -1,4 +1,4 @@
-package com.labourproject.project.rest;
+package com.labourproject.project.controllers;
 
 import com.labourproject.project.service.CloudinaryService;
 import org.springframework.beans.factory.annotation.Autowired;

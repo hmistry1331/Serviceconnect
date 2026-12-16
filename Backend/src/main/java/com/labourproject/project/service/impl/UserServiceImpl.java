@@ -1,7 +1,7 @@
 package com.labourproject.project.service.impl;
 
 import com.labourproject.project.config.GujaratLocationCatalog;
-import com.labourproject.project.dao.UserRepository;
+import com.labourproject.project.repositories.UserRepository;
 import com.labourproject.project.dto.request.LoginRequest;
 import com.labourproject.project.dto.request.SignupRequest;
 import com.labourproject.project.dto.response.AuthResponse;
@@ -27,7 +27,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
-import com.labourproject.project.dao.WorkerRepository;
+import com.labourproject.project.repositories.WorkerRepository;
 import com.labourproject.project.security.JwtUtil;
 
 @Service
@@ -233,7 +233,7 @@ public class UserServiceImpl implements UserService {
             // 2. If their profile is pending, stop here and tell the frontend to show the
             // form
             if ("PENDING_PROFILE".equals(user.getRole())) {
-                String tempToken = jwtUtil.generateToken(user.getEmail(), "PENDING_PROFILE");
+                String tempToken = jwtUtil.generatePendingProfileToken(user.getEmail());
                 AuthResponse response = new AuthResponse("Please complete your profile.", "PENDING_PROFILE", true,
                         tempToken,user.getEmail(),user.getName());
                 response.setRequireMoreinfo(true); // Frontend will check this flag
@@ -274,6 +274,25 @@ public class UserServiceImpl implements UserService {
 
         String resolvedRole = normalizeRole(role);
 
+        if (phone == null || !phone.matches("^[0-9]{10}$")) {
+            return new AuthResponse("Phone number must be exactly 10 digits.", null, false);
+        }
+
+        GujaratLocationCatalog.CityPoint cityPoint = null;
+        if ("WORKER".equals(resolvedRole)) {
+            try {
+                if (tradeCategory == null || tradeCategory.isBlank()) {
+                    return new AuthResponse("Trade category is required.", null, false);
+                }
+                if (experienceYears < 0) {
+                    return new AuthResponse("Experience years cannot be negative.", null, false);
+                }
+                cityPoint = GujaratLocationCatalog.getCityPoint(serviceArea);
+            } catch (IllegalArgumentException ex) {
+                return new AuthResponse(ex.getMessage(), null, false);
+            }
+        }
+
         // Update the main User entity
         user.setRole(resolvedRole);
         user.setPhone(phone);
@@ -281,9 +300,6 @@ public class UserServiceImpl implements UserService {
 
         // If they chose to be a worker, create the worker profile now
         if ("WORKER".equals(resolvedRole)) {
-            try {
-                GujaratLocationCatalog.CityPoint cityPoint = GujaratLocationCatalog
-                        .getCityPoint(serviceArea);
                 Worker workerProfile = new Worker();
                 workerProfile.setUser(user);
                 workerProfile.setTradeCategory(tradeCategory);
@@ -295,9 +311,6 @@ public class UserServiceImpl implements UserService {
                 workerProfile.setVerificationStatus("PENDING");
                 workerProfile.setAvailable(false);
                 workerRepository.save(workerProfile);
-            } catch (IllegalArgumentException ex) {
-                return new AuthResponse(ex.getMessage(), null, false);
-            }
         }
 
         // Generate their final, real token

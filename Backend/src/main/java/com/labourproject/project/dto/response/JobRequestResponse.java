@@ -15,6 +15,9 @@ public class JobRequestResponse {
     private double budgetAmount;
     private String status;
     private String workerName; 
+    private String beforeImageUrl;
+    private String afterImageUrl;
+    private Double agreedAmount;
     private LocalDateTime createdAt; 
     private LocalDateTime updatedAt; 
 
@@ -39,6 +42,42 @@ public class JobRequestResponse {
         this.workerName = workerName;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
+    }
+
+    public JobRequestResponse(int id, String customerName, String category,
+            String description, String location,
+            String city, Double latitude, Double longitude,
+            double budgetAmount, String status,
+            String workerName, String beforeImageUrl,
+            LocalDateTime createdAt, LocalDateTime updatedAt) {
+        this(id, customerName, category, description, location, city,
+                latitude, longitude, budgetAmount, status, workerName,
+                createdAt, updatedAt);
+        this.beforeImageUrl = beforeImageUrl;
+    }
+
+    public JobRequestResponse(int id, String customerName, String category,
+            String description, String location, String city,
+            Double latitude, Double longitude, double budgetAmount,
+            String status, String workerName, String beforeImageUrl,
+            String afterImageUrl, LocalDateTime createdAt,
+            LocalDateTime updatedAt) {
+        this(id, customerName, category, description, location, city,
+                latitude, longitude, budgetAmount, status, workerName,
+                beforeImageUrl, createdAt, updatedAt);
+        this.afterImageUrl = afterImageUrl;
+    }
+
+    public JobRequestResponse(int id, String customerName, String category,
+            String description, String location, String city,
+            Double latitude, Double longitude, double budgetAmount,
+            String status, String workerName, String beforeImageUrl,
+            String afterImageUrl, Double agreedAmount,
+            LocalDateTime createdAt, LocalDateTime updatedAt) {
+        this(id, customerName, category, description, location, city,
+                latitude, longitude, budgetAmount, status, workerName,
+                beforeImageUrl, afterImageUrl, createdAt, updatedAt);
+        this.agreedAmount = agreedAmount;
     }
 
     public int getId() {
@@ -138,6 +177,30 @@ public class JobRequestResponse {
     }
     public void setWorkerName(String workerName) {
         this.workerName = workerName;
+    }
+
+    public String getBeforeImageUrl() {
+        return beforeImageUrl;
+    }
+
+    public void setBeforeImageUrl(String beforeImageUrl) {
+        this.beforeImageUrl = beforeImageUrl;
+    }
+
+    public String getAfterImageUrl() {
+        return afterImageUrl;
+    }
+
+    public void setAfterImageUrl(String afterImageUrl) {
+        this.afterImageUrl = afterImageUrl;
+    }
+
+    public Double getAgreedAmount() {
+        return agreedAmount;
+    }
+
+    public void setAgreedAmount(Double agreedAmount) {
+        this.agreedAmount = agreedAmount;
     }
 
     @Override

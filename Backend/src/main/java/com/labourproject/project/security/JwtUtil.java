@@ -40,6 +40,17 @@ public class JwtUtil {
                 .compact();
     }
 
+    public String generatePendingProfileToken(String email) {
+        long pendingExpirationMs = 10 * 60 * 1000L;
+        return Jwts.builder()
+                .subject(email)
+                .claim("role", "PENDING_PROFILE")
+                .issuedAt(new Date())
+                .expiration(new Date(System.currentTimeMillis() + pendingExpirationMs))
+                .signWith(getSigningKey())
+                .compact();
+    }
+
     public String getEmailFromToken(String token) {
         return getClaims(token).getSubject();
     }

@@ -3,11 +3,11 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "react-toastify";
 import { useAppStore } from "../app/store";
 import { getGoogleRedirectUri, loginWithGoogleCode } from "../services/authApi";
-import CompleteProfile from "./CompleteProfile";
 export default function GoogleAuthCallback() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const setAuthSession = useAppStore((state) => state.setAuthSession);
+  const setUserData = useAppStore((state) => state.setUserData);
   const ranRef = useRef(false);
 
   useEffect(() => {
@@ -18,6 +18,15 @@ export default function GoogleAuthCallback() {
 
     const code = searchParams.get("code");
     const oauthError = searchParams.get("error");
+    const state = searchParams.get("state");
+    const expectedState = sessionStorage.getItem("google_oauth_state");
+    sessionStorage.removeItem("google_oauth_state");
+
+    if (!state || !expectedState || state !== expectedState) {
+      toast.error("Google sign-in session is invalid. Please try again.");
+      navigate("/login", { replace: true });
+      return;
+    }
 
     if (oauthError) {
       toast.error("Google sign-in was cancelled or failed.");
@@ -56,16 +65,15 @@ export default function GoogleAuthCallback() {
 
     loginWithGoogleCode(payload)
       .then((data) => {
-        console.log("Google login response:", data);
         if (data && data.requireMoreinfo) {
           toast.info("Just one more step! Please complete your profile.");
           localStorage.setItem("pending_google_email", data.email);
+          setAuthSession({ token: data.token, role: data.role });
           navigate("/complete-profile", { replace: true });
-          console.log("Navigating to complete-profile with email:", data.email);
           return;
         }
-        console.log("Google login successful, setting auth session:", data);
         setAuthSession({ token: data.token, role: data.role });
+        setUserData({ username: data.name || data.username || "", email: data.email || "" });
         toast.success(data.message || "Google login successful!");
         const role = String(data.role || "").toUpperCase();
         if (role.includes("ADMIN")) {

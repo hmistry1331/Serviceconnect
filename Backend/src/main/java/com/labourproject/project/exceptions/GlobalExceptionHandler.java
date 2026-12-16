@@ -11,11 +11,28 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.validation.FieldError;
 import java.util.stream.Collectors;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ApiError> handleResponseStatusException(
+            ResponseStatusException ex,
+            HttpServletRequest request) {
+        HttpStatus status = HttpStatus.resolve(ex.getStatusCode().value());
+        if (status == null) {
+            status = HttpStatus.INTERNAL_SERVER_ERROR;
+        }
+        ApiError error = ApiError.of(
+                status.value(),
+                ex.getReason() != null ? ex.getReason() : "Request failed",
+                status.getReasonPhrase(),
+                request.getRequestURI());
+        return ResponseEntity.status(status).body(error);
+    }
 
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -135,9 +152,14 @@ public class GlobalExceptionHandler {
             AccessDeniedException ex,
             HttpServletRequest request) {
 
+        String message = ex.getMessage();
+        if (message == null || message.isBlank()) {
+            message = "You do not have permission to access this resource!";
+        }
+
         ApiError error = ApiError.of(
                 HttpStatus.FORBIDDEN.value(),
-                "You do not have permission to access this resource!",
+                message,
                 "Forbidden",
                 request.getRequestURI()
         );

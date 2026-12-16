@@ -1,14 +1,17 @@
 package com.labourproject.project.service.impl;
 
-import com.labourproject.project.dao.*;
+import com.labourproject.project.repositories.*;
 import com.labourproject.project.dto.request.QuoteRequest;
 import com.labourproject.project.dto.response.QuoteResponse;
 import com.labourproject.project.entity.*;
 import com.labourproject.project.exceptions.ResourceNotFoundException;
+import com.labourproject.project.exceptions.WorkerVerificationRequiredException;
 import com.labourproject.project.service.QuoteService;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.http.HttpStatus;
+import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -16,34 +19,42 @@ import java.util.stream.Collectors;
 @Service
 public class QuoteServiceImpl implements QuoteService {
 
-    @Autowired
     private QuoteRepository quoteRepository;
-
-    @Autowired
     private JobRequestRepository jobRequestRepository;
-
-    @Autowired
     private WorkerRepository workerRepository;
-
-    @Autowired
     private UserRepository userRepository;
+        private ApplicationEventPublisher eventPublisher;
 
+
+    public QuoteServiceImpl(QuoteRepository quoteRepository, JobRequestRepository jobRequestRepository,
+                WorkerRepository workerRepository, UserRepository userRepository,
+                ApplicationEventPublisher eventPublisher) {
+        this.quoteRepository = quoteRepository;
+        this.jobRequestRepository = jobRequestRepository;
+        this.workerRepository = workerRepository;
+        this.userRepository = userRepository;
+        this.eventPublisher = eventPublisher;
+}
 
     @Override
+    @Transactional
     public QuoteResponse submitQuote(int jobRequestId,
                                      QuoteRequest request,
                                      String workerEmail) {
 
 
         Job_Requests jobRequest = jobRequestRepository
-                .findById(jobRequestId)
+                .findByIdForUpdate(jobRequestId)
                 .orElseThrow(() ->
                         new ResourceNotFoundException("Job not found!"));
 
 
-        if (!"ACCEPTED".equals(jobRequest.getStatus())) {
+        String currentStatus = jobRequest.getStatus();
+        if (!JobStatus.OPEN.equals(currentStatus)
+                && !JobStatus.QUOTES_AVAILABLE.equals(currentStatus)
+                && !JobStatus.LEGACY_PENDING.equals(currentStatus)) {
             throw new ResourceNotFoundException(
-                    "Quote can only be submitted for ACCEPTED jobs!"
+                    "Quotes can only be submitted while the job is open!"
             );
         }
 
@@ -56,21 +67,15 @@ public class QuoteServiceImpl implements QuoteService {
                 .orElseThrow(() ->
                         new ResourceNotFoundException("Worker profile not found!"));
 
-
-        if (jobRequest.getWorker() == null ||
-                jobRequest.getWorker().getId() != worker.getId()) {
-            throw new ResourceNotFoundException(
-                    "You are not assigned to this job!"
-            );
+        if (!"VERIFIED".equals(worker.getVerificationStatus())) {
+            throw new WorkerVerificationRequiredException(
+                    "Only verified workers can submit quotes!");
         }
 
-        boolean activeQuoteExists = quoteRepository
-                .findByJobRequestIdAndStatus(jobRequestId, "PENDING")
-                .isPresent();
 
-        if (activeQuoteExists) {
+        if (quoteRepository.findByJobRequestIdAndWorkerId(jobRequestId, worker.getId()).isPresent()) {
             throw new ResourceNotFoundException(
-                    "A quote already exists for this job!"
+                    "You have already submitted a quote for this job!"
             );
         }
         Quote quote = new Quote();
@@ -84,18 +89,30 @@ public class QuoteServiceImpl implements QuoteService {
         quoteRepository.save(quote);
 
 
-        jobRequest.setStatus(JobStatus.QUOTE_RECEIVED);
+        jobRequest.setStatus(JobStatus.QUOTES_AVAILABLE);
         jobRequest.setUpdatedAt(LocalDateTime.now());
         jobRequestRepository.save(jobRequest);
+
+        eventPublisher.publishEvent(new QuoteSubmittedEvent(
+                quote.getId(),
+                jobRequest.getId(),
+                jobRequest.getCustomer().getName(),
+                jobRequest.getCustomer().getEmail(),
+                jobRequest.getCustomer().getPhone(),
+                worker.getUser().getName(),
+                quote.getQuotedPrice(),
+                jobRequest.getCategory(),
+                jobRequest.getCustomerCity()));
 
         return mapToResponse(quote);
     }
 
     @Override
-    public QuoteResponse acceptQuote(int quoteId,
+    @Transactional
+    public QuoteResponse selectQuote(int quoteId,
                                      String customerEmail) {
 
-        Quote quote = quoteRepository.findById(quoteId)
+        Quote quote = quoteRepository.findByIdForUpdate(quoteId)
                 .orElseThrow(() ->
                         new ResourceNotFoundException("Quote not found!"));
 
@@ -104,9 +121,18 @@ public class QuoteServiceImpl implements QuoteService {
                 quote.getJobRequest(), customerEmail
         );
 
-        if (!"PENDING".equals(quote.getStatus())) {
+        Job_Requests lockedJob = jobRequestRepository
+                .findByIdForUpdate(quote.getJobRequest().getId())
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Job not found!"));
+
+        if (!"PENDING".equals(quote.getStatus())
+                || (!JobStatus.OPEN.equals(lockedJob.getStatus())
+                && !JobStatus.QUOTES_AVAILABLE.equals(lockedJob.getStatus())
+                && !JobStatus.LEGACY_PENDING.equals(lockedJob.getStatus())
+                && !JobStatus.LEGACY_QUOTE_RECEIVED.equals(lockedJob.getStatus()))) {
             throw new ResourceNotFoundException(
-                    "This quote is no longer available!"
+                    "This quote is no longer available for selection!"
             );
         }
 
@@ -114,45 +140,20 @@ public class QuoteServiceImpl implements QuoteService {
         quote.setUpdatedAt(LocalDateTime.now());
         quoteRepository.save(quote);
 
-
-        Job_Requests jobRequest = quote.getJobRequest();
-        jobRequest.setStatus(JobStatus.IN_PROGRESS);
+        Job_Requests jobRequest = lockedJob;
+        jobRequest.setWorker(quote.getWorker());
+        jobRequest.setStatus(JobStatus.ASSIGNED);
         jobRequest.setUpdatedAt(LocalDateTime.now());
         jobRequestRepository.save(jobRequest);
 
-        return mapToResponse(quote);
-    }
-
-    @Override
-    public QuoteResponse declineQuote(int quoteId,
-                                      String customerEmail) {
-
-        Quote quote = quoteRepository.findById(quoteId)
-                .orElseThrow(() ->
-                        new ResourceNotFoundException("Quote not found!"));
-
-
-        validateCustomerOwnsJob(
-                quote.getJobRequest(), customerEmail
-        );
-
-
-        if (!"PENDING".equals(quote.getStatus())) {
-            throw new ResourceNotFoundException(
-                    "This quote is no longer available!"
-            );
-        }
-
-
-        quote.setStatus("DECLINED");
-        quote.setUpdatedAt(LocalDateTime.now());
-        quoteRepository.save(quote);
-
-        Job_Requests jobRequest = quote.getJobRequest();
-        jobRequest.setStatus(JobStatus.PENDING);
-        jobRequest.setWorker(null);
-        jobRequest.setUpdatedAt(LocalDateTime.now());
-        jobRequestRepository.save(jobRequest);
+        quoteRepository.findByJobRequestId(jobRequest.getId()).stream()
+                .filter(other -> other.getId() != quote.getId())
+                .filter(other -> "PENDING".equals(other.getStatus()))
+                .forEach(other -> {
+                    other.setStatus("DECLINED");
+                    other.setUpdatedAt(LocalDateTime.now());
+                    quoteRepository.save(other);
+                });
 
         return mapToResponse(quote);
     }

@@ -20,7 +20,7 @@ public class Worker {
     @Column(name = "experience_years")
     private int experienceYears;
 
-    @Column(name = "is_available", nullable = false, columnDefinition = "TINYINT(1) DEFAULT 0")
+    @Column(name = "is_available", nullable = false)
     private boolean isAvailable = false;
 
     @Column(name = "verification_status", nullable = false)

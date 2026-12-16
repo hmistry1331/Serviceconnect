@@ -1,6 +1,6 @@
 package com.labourproject.project.config;
 
-import com.labourproject.project.dao.ServiceCategoryRepository;
+import com.labourproject.project.repositories.ServiceCategoryRepository;
 import com.labourproject.project.entity.ServiceCategory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.CommandLineRunner;
