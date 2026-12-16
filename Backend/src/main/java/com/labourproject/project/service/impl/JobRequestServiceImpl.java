@@ -239,6 +239,7 @@ public class JobRequestServiceImpl implements JobRequestService {
         }
 
         @Override
+        @Transactional(readOnly = true)
         public List<JobRequestResponse> getJobFeedForWorker(String workerEmail) {
 
                 User user = userRepository.findByEmail(workerEmail)

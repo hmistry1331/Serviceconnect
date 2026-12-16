@@ -160,6 +160,7 @@ public class QuoteServiceImpl implements QuoteService {
 
 
     @Override
+    @Transactional(readOnly = true)
     public List<QuoteResponse> getQuotesForJob(int jobRequestId,
                                                String customerEmail) {
 

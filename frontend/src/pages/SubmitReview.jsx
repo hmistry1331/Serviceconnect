@@ -378,7 +378,7 @@ export default function SubmitReview() {
                 fontSize: 12,
                 fontWeight: 700,
               }}>
-              ₹{job.budgetAmount}
+              ₹{job.agreedAmount ?? job.budgetAmount}
             </span>
             </div>
           </div>

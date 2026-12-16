@@ -1,6 +1,7 @@
 package com.labourproject.project.repositories;
 
 import com.labourproject.project.entity.Review;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -15,11 +16,29 @@ public interface ReviewRepository
     boolean existsReviewByJobRequestId(int jobRequestId);
 
     // Get all reviews for a specific worker
+    @EntityGraph(attributePaths = {
+            "jobRequest",
+            "customer",
+            "worker",
+            "worker.user"
+    })
     List<Review> findReviewsByWorkerId(int workerId);
 
     // Get all reviews written by a customer
+    @EntityGraph(attributePaths = {
+            "jobRequest",
+            "customer",
+            "worker",
+            "worker.user"
+    })
     List<Review> findReviewsByCustomerId(int customerId);
 
+    @EntityGraph(attributePaths = {
+            "jobRequest",
+            "customer",
+            "worker",
+            "worker.user"
+    })
     Optional<Review> findReviewByJobRequestId(int jobRequestId);
 
 //     List<Review> findByWorkerId(int workerId);

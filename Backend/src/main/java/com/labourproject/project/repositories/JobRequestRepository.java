@@ -16,6 +16,14 @@ import org.springframework.data.jpa.repository.Lock;
 public interface JobRequestRepository
         extends JpaRepository<Job_Requests, Integer> {
 
+        @EntityGraph(attributePaths = {
+                "customer",
+                "worker",
+                "worker.user"
+        })
+        @Override
+        Optional<Job_Requests> findById(Integer id);
+
         @Lock(LockModeType.PESSIMISTIC_WRITE)
         @Query("SELECT j FROM Job_Requests j WHERE j.id = :jobId")
         Optional<Job_Requests> findByIdForUpdate(@Param("jobId") int jobId);
@@ -51,6 +59,11 @@ public interface JobRequestRepository
 
         List<Job_Requests> findByCategory(String category);
 
+        @EntityGraph(attributePaths = {
+                "customer",
+                "worker",
+                "worker.user"
+        })
         List<Job_Requests> findByStatusAndCategory(
                 String status,
                 String category);

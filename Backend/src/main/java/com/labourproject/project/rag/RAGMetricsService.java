@@ -95,8 +95,7 @@ public class RAGMetricsService {
 
         List<Long> latencies = new ArrayList<>();
 
-        // Warm-up run — first run is slow due to
-        // ONNX model loading + JIT compilation!
+        // Warm-up run before measuring request latency.
         ragQueryService.query(query, null, null);
 
         // Timed runs!

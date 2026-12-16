@@ -190,7 +190,10 @@ export default function ServiceConnectSignup() {
       setGeoStatus({ loading: false, type: "idle", message: "" });
       setActiveRole("client");
     } catch (error) {
-      const rawMessage = error.message || "Something went wrong while creating account.";
+      const rawMessage =
+        error.response?.data?.message ||
+        error.message ||
+        "Something went wrong while creating account.";
       const normalizedMessage =
         /already registered|already exists|email/i.test(rawMessage)
           ? "Email is already registered. Please log in."
