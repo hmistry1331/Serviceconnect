@@ -2,8 +2,8 @@ package com.labourproject.project.service.impl;
 
 import com.cloudinary.Cloudinary;
 import com.cloudinary.utils.ObjectUtils;
-import com.labourproject.project.dao.JobRequestRepository;
-import com.labourproject.project.dao.UserRepository;
+import com.labourproject.project.repositories.JobRequestRepository;
+import com.labourproject.project.repositories.UserRepository;
 import com.labourproject.project.entity.*;
 import com.labourproject.project.service.CloudinaryService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,14 +18,16 @@ import java.util.Map;
 public class CloudinaryServiceImpl
         implements CloudinaryService {
 
-    @Autowired
-    private Cloudinary cloudinary;
+        private final Cloudinary cloudinary;
+        private final UserRepository userRepository;
+        private final JobRequestRepository jobRequestRepository;
 
-    @Autowired
-    private UserRepository userRepository;
-
-    @Autowired
-    private JobRequestRepository jobRequestRepository;
+    public CloudinaryServiceImpl(Cloudinary cloudinary, UserRepository userRepository,
+                JobRequestRepository jobRequestRepository) {
+        this.cloudinary = cloudinary;
+        this.userRepository = userRepository;
+        this.jobRequestRepository = jobRequestRepository;
+}
 
     private static final List<String> ALLOWED_TYPES = Arrays.asList(
             "image/jpeg",
@@ -80,7 +82,8 @@ public class CloudinaryServiceImpl
                             "upload images for this job!");
         }
 
-        if (!"PENDING".equals(jobRequest.getStatus())) {
+        if (!"OPEN".equals(jobRequest.getStatus())
+                && !"PENDING".equals(jobRequest.getStatus())) {
             throw new RuntimeException(
                     "Before image can only be uploaded " +
                             "for PENDING jobs!");
@@ -116,11 +119,11 @@ public class CloudinaryServiceImpl
                     "You are not the assigned worker for this job!");
         }
 
-        // After image only for COMPLETED jobs!
-        if (!"COMPLETED".equals(jobRequest.getStatus())) {
+        if (!"IN_PROGRESS".equals(jobRequest.getStatus())
+                && !"COMPLETED".equals(jobRequest.getStatus())) {
             throw new RuntimeException(
                     "After image can only be uploaded " +
-                            "for COMPLETED jobs!");
+                            "while the job is in progress or completed!");
         }
 
         String imageUrl = uploadToCloudinary(

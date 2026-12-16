@@ -8,22 +8,28 @@ import java.util.Map;
 public class JobStatus {
 
     
-    public static final String PENDING = "PENDING";
-    public static final String ACCEPTED = "ACCEPTED";
-    public static final String QUOTE_RECEIVED = "QUOTE_RECEIVED";
+    public static final String OPEN = "OPEN";
+    public static final String QUOTES_AVAILABLE = "QUOTES_AVAILABLE";
+    public static final String ASSIGNED = "ASSIGNED";
     public static final String IN_PROGRESS = "IN_PROGRESS";
     public static final String COMPLETED = "COMPLETED";
     public static final String CANCELLED = "CANCELLED";
+    public static final String LEGACY_PENDING = "PENDING";
+    public static final String LEGACY_ACCEPTED = "ACCEPTED";
+    public static final String LEGACY_QUOTE_RECEIVED = "QUOTE_RECEIVED";
 
     
     public static final Map<String, List<String>> VALID_TRANSITIONS =
         Map.of(
-            PENDING,      Arrays.asList(ACCEPTED, CANCELLED),
-            ACCEPTED,     Arrays.asList(QUOTE_RECEIVED, CANCELLED),
-            QUOTE_RECEIVED, Arrays.asList(IN_PROGRESS, PENDING),
+            OPEN,         Arrays.asList(ASSIGNED, CANCELLED),
+            QUOTES_AVAILABLE, Arrays.asList(ASSIGNED, CANCELLED),
+            ASSIGNED,     Arrays.asList(IN_PROGRESS, CANCELLED),
             IN_PROGRESS,  Arrays.asList(COMPLETED, CANCELLED),
             COMPLETED,    Arrays.asList(), 
-            CANCELLED,    Arrays.asList()  
+            CANCELLED,    Arrays.asList(),
+            LEGACY_PENDING, Arrays.asList(ASSIGNED, CANCELLED),
+            LEGACY_ACCEPTED, Arrays.asList(ASSIGNED, CANCELLED),
+            LEGACY_QUOTE_RECEIVED, Arrays.asList(ASSIGNED, IN_PROGRESS, LEGACY_PENDING)
         );
 
     

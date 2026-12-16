@@ -11,10 +11,7 @@ public interface QuoteService {
                                String workerEmail);
 
    
-    QuoteResponse acceptQuote(int quoteId, String customerEmail);
-
-    
-    QuoteResponse declineQuote(int quoteId, String customerEmail);
+    QuoteResponse selectQuote(int quoteId, String customerEmail);
 
    
     List<QuoteResponse> getQuotesForJob(int jobRequestId,

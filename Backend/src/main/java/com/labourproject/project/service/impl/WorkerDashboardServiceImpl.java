@@ -1,6 +1,6 @@
 package com.labourproject.project.service.impl;
 
-import com.labourproject.project.dao.*;
+import com.labourproject.project.repositories.*;
 import com.labourproject.project.dto.request.UpdateLocationRequest;
 import com.labourproject.project.dto.response.*;
 import com.labourproject.project.entity.*;
@@ -10,24 +10,29 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
 public class WorkerDashboardServiceImpl
         implements WorkerDashboardService {
 
-    @Autowired
     private UserRepository userRepository;
-
-    @Autowired
     private WorkerRepository workerRepository;
-
-    @Autowired
     private JobRequestRepository jobRequestRepository;
-
-    @Autowired
+    private QuoteRepository quoteRepository;
     private ReviewRepository reviewRepository;
 
+
+    public WorkerDashboardServiceImpl(UserRepository userRepository, WorkerRepository workerRepository,
+                JobRequestRepository jobRequestRepository, QuoteRepository quoteRepository,
+                ReviewRepository reviewRepository) {
+        this.userRepository = userRepository;
+        this.workerRepository = workerRepository;
+        this.jobRequestRepository = jobRequestRepository;
+        this.quoteRepository = quoteRepository;
+        this.reviewRepository = reviewRepository;
+}
 
     @Override
     public WorkerDashboardResponse getSummary(
@@ -48,10 +53,11 @@ public class WorkerDashboardServiceImpl
 
         List<Job_Requests> allJobs = jobRequestRepository
                 .findByWorker(worker);
+        Map<Integer, Double> acceptedQuotePrices = getAcceptedQuotePrices(allJobs);
 
         // Active statuses!
         List<String> activeStatuses = Arrays.asList(
-                "ACCEPTED", "QUOTE_RECEIVED", "IN_PROGRESS"
+                "ASSIGNED", "IN_PROGRESS"
         );
 
         int totalAccepted = allJobs.size();
@@ -70,7 +76,8 @@ public class WorkerDashboardServiceImpl
         double totalEarnings = allJobs.stream()
                 .filter(j -> "COMPLETED"
                         .equals(j.getStatus()))
-                .mapToDouble(Job_Requests::getBudgetAmount)
+                .mapToDouble(j -> acceptedQuotePrices.getOrDefault(
+                        j.getId(), j.getBudgetAmount()))
                 .sum();
 
         // Rating stats!
@@ -112,13 +119,14 @@ public class WorkerDashboardServiceImpl
             String workerEmail) {
 
         Worker worker = getWorkerFromEmail(workerEmail);
+        List<Job_Requests> jobs = jobRequestRepository.findByWorker(worker);
+        Map<Integer, Double> acceptedQuotePrices = getAcceptedQuotePrices(jobs);
 
-        return jobRequestRepository
-                .findByWorker(worker)
+        return jobs
                 .stream()
                 .sorted((a, b) -> b.getCreatedAt()
                         .compareTo(a.getCreatedAt()))
-                .map(this::mapToJobResponse)
+                .map(job -> mapToJobResponse(job, acceptedQuotePrices))
                 .collect(Collectors.toList());
     }
 
@@ -129,17 +137,19 @@ public class WorkerDashboardServiceImpl
         Worker worker = getWorkerFromEmail(workerEmail);
 
         List<String> activeStatuses = Arrays.asList(
-                "ACCEPTED", "QUOTE_RECEIVED", "IN_PROGRESS"
+                "ASSIGNED", "IN_PROGRESS"
         );
 
-        return jobRequestRepository
-                .findByWorker(worker)
+        List<Job_Requests> jobs = jobRequestRepository.findByWorker(worker)
                 .stream()
-                .filter(j -> activeStatuses
-                        .contains(j.getStatus()))
-                .sorted((a, b) -> b.getCreatedAt()
-                        .compareTo(a.getCreatedAt()))
-                .map(this::mapToJobResponse)
+                .filter(j -> activeStatuses.contains(j.getStatus()))
+                .sorted((a, b) -> b.getCreatedAt().compareTo(a.getCreatedAt()))
+                .collect(Collectors.toList());
+        Map<Integer, Double> acceptedQuotePrices = getAcceptedQuotePrices(jobs);
+
+        return jobs
+                .stream()
+                .map(job -> mapToJobResponse(job, acceptedQuotePrices))
                 .collect(Collectors.toList());
     }
 
@@ -150,14 +160,17 @@ public class WorkerDashboardServiceImpl
 
         Worker worker = getWorkerFromEmail(workerEmail);
 
-        return jobRequestRepository
-                .findByWorker(worker)
+        List<Job_Requests> jobs = jobRequestRepository.findByWorker(worker)
                 .stream()
                 .filter(j -> "COMPLETED"
                         .equals(j.getStatus()))
                 .sorted((a, b) -> b.getCreatedAt()
                         .compareTo(a.getCreatedAt()))
-                .map(this::mapToJobResponse)
+                .collect(Collectors.toList());
+        Map<Integer, Double> acceptedQuotePrices = getAcceptedQuotePrices(jobs);
+
+        return jobs.stream()
+                .map(job -> mapToJobResponse(job, acceptedQuotePrices))
                 .collect(Collectors.toList());
     }
 
@@ -226,8 +239,23 @@ public class WorkerDashboardServiceImpl
                                 "Worker profile not found!"));
     }
 
+    private Map<Integer, Double> getAcceptedQuotePrices(
+            List<Job_Requests> jobs) {
+        if (jobs.isEmpty()) {
+            return Map.of();
+        }
+
+        return quoteRepository.findByJobRequestIdInAndStatus(
+                        jobs.stream().map(Job_Requests::getId).toList(),
+                        "ACCEPTED")
+                .stream()
+                .collect(Collectors.toMap(
+                        quote -> quote.getJobRequest().getId(),
+                        Quote::getQuotedPrice));
+    }
+
     private JobRequestResponse mapToJobResponse(
-            Job_Requests job) {
+            Job_Requests job, Map<Integer, Double> acceptedQuotePrices) {
         String workerName = job.getWorker() != null
                 ? job.getWorker().getUser().getName()
                 : null;
@@ -243,6 +271,9 @@ public class WorkerDashboardServiceImpl
                 job.getBudgetAmount(),
                 job.getStatus(),
                 workerName,
+                job.getBeforeImageUrl(),
+                job.getAfterImageUrl(),
+                acceptedQuotePrices.get(job.getId()),
                 job.getCreatedAt(),
                 job.getUpdatedAt()
         );

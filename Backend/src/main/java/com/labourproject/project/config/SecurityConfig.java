@@ -1,11 +1,11 @@
 package com.labourproject.project.config;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -23,10 +23,14 @@ import com.labourproject.project.security.JwtFilter;
 
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity
 public class SecurityConfig {
 
-    @Autowired
     private JwtFilter jwtFilter;
+
+    public SecurityConfig(JwtFilter jwtFilter) {
+        this.jwtFilter = jwtFilter;
+    }
 
     @Value("${app.cors.allowed-origins}")
     private String allowedOrigins;
@@ -57,7 +61,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/jobs/my-assigned").hasRole("WORKER")
 
                         .requestMatchers("/api/jobs/status/**").hasRole("WORKER")
-                        .requestMatchers("/api/jobs/pending").hasAnyRole("CUSTOMER", "WORKER")
+                        .requestMatchers("/api/jobs/pending").hasRole("WORKER")
                         .requestMatchers("/api/jobs/worker/feed").hasRole("WORKER")
                         
                         .requestMatchers("/api/quotes/submit/**").hasRole("WORKER")
@@ -77,6 +81,9 @@ public class SecurityConfig {
                         .requestMatchers("/api/images/job/after/**").hasRole("WORKER")
 
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/api/rag/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/api/search/workers").permitAll()
+                        .requestMatchers("/api/search/ask").hasRole("CUSTOMER")
                         .anyRequest().authenticated())
 
                         

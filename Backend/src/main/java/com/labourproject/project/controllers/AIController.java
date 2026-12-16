@@ -1,4 +1,4 @@
-package com.labourproject.project.rest;
+package com.labourproject.project.controllers;
 
 import com.labourproject.project.dto.response.AIClassificationResponse;
 import com.labourproject.project.service.AIService;
@@ -11,8 +11,12 @@ import java.util.Map;
 @RequestMapping("/api/ai")
 public class AIController {
 
-    @Autowired
+    
     private AIService aiService;
+
+    public AIController(AIService aiService) {
+        this.aiService = aiService;
+    }
 
 
     @PostMapping("/classify")

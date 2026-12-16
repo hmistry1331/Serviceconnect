@@ -25,8 +25,12 @@ export default function CompleteProfile() {
     useEffect(() => {
         // Grab the email we saved during the Google callback
         const savedEmail = localStorage.getItem("pending_google_email");
+        const pendingToken = localStorage.getItem("token");
         if (!savedEmail) {
             toast.error("No pending registration found. Please log in again.");
+            navigate("/login", { replace: true });
+        } else if (!pendingToken) {
+            toast.error("Your Google profile session expired. Please log in again.");
             navigate("/login", { replace: true });
         } else {
             setEmail(savedEmail);
@@ -57,7 +61,6 @@ export default function CompleteProfile() {
         }
 
         const payload = {
-            email: email,
             role: isWorker ? "WORKER" : "CUSTOMER",
             phone: formData.phone,
             tradeCategory: isWorker ? formData.tradeCategory : "",

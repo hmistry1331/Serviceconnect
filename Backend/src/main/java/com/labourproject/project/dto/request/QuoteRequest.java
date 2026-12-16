@@ -1,8 +1,14 @@
 package com.labourproject.project.dto.request;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
+
 public class QuoteRequest {
 
+    @Positive(message = "Quoted price must be greater than zero")
     private double quotedPrice;
+
+    @NotBlank(message = "Quote message is required")
     private String message;
 
     

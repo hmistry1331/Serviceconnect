@@ -1,6 +1,6 @@
 package com.labourproject.project.service.impl;
 
-import com.labourproject.project.dao.*;
+import com.labourproject.project.repositories.*;
 import com.labourproject.project.dto.response.*;
 import com.labourproject.project.entity.*;
 import com.labourproject.project.exceptions.ResourceNotFoundException;
@@ -10,20 +10,26 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
 public class CustomerDashboardServiceImpl
         implements CustomerDashboardService {
 
-    @Autowired
     private UserRepository userRepository;
-
-    @Autowired
     private JobRequestRepository jobRequestRepository;
-
-    @Autowired
+    private QuoteRepository quoteRepository;
     private ReviewRepository reviewRepository;
+
+
+    public CustomerDashboardServiceImpl(UserRepository userRepository, JobRequestRepository jobRequestRepository,
+                QuoteRepository quoteRepository, ReviewRepository reviewRepository) {
+        this.userRepository = userRepository;
+        this.jobRequestRepository = jobRequestRepository;
+        this.quoteRepository = quoteRepository;
+        this.reviewRepository = reviewRepository;
+}
 
 
     @Override
@@ -39,11 +45,12 @@ public class CustomerDashboardServiceImpl
 
         List<Job_Requests> allJobs = jobRequestRepository
                 .findByCustomer(customer);
+        Map<Integer, Double> acceptedQuotePrices = getAcceptedQuotePrices(allJobs);
 
 
         List<String> activeStatuses = Arrays.asList(
-                "PENDING", "ACCEPTED",
-                "QUOTE_RECEIVED", "IN_PROGRESS"
+                "OPEN", "PENDING", "QUOTES_AVAILABLE",
+                "ASSIGNED", "IN_PROGRESS"
         );
 
 
@@ -69,7 +76,8 @@ public class CustomerDashboardServiceImpl
         double totalSpent = allJobs.stream()
                 .filter(j -> "COMPLETED"
                         .equals(j.getStatus()))
-                .mapToDouble(Job_Requests::getBudgetAmount)
+                .mapToDouble(j -> acceptedQuotePrices.getOrDefault(
+                        j.getId(), j.getBudgetAmount()))
                 .sum();
 
 
@@ -99,13 +107,15 @@ public class CustomerDashboardServiceImpl
                 .orElseThrow(() ->
                         new ResourceNotFoundException("User not found!"));
 
-        return jobRequestRepository
-                .findByCustomer(customer)
+        List<Job_Requests> jobs = jobRequestRepository.findByCustomer(customer)
                 .stream()
-
                 .sorted((a, b) -> b.getCreatedAt()
                         .compareTo(a.getCreatedAt()))
-                .map(this::mapToJobResponse)
+                .collect(Collectors.toList());
+        Map<Integer, Double> acceptedQuotePrices = getAcceptedQuotePrices(jobs);
+
+        return jobs.stream()
+                .map(job -> mapToJobResponse(job, acceptedQuotePrices))
                 .collect(Collectors.toList());
     }
 
@@ -119,14 +129,17 @@ public class CustomerDashboardServiceImpl
                 .orElseThrow(() ->
                         new ResourceNotFoundException("User not found!"));
 
-        return jobRequestRepository
-                .findByCustomer(customer)
+        List<Job_Requests> jobs = jobRequestRepository.findByCustomer(customer)
                 .stream()
                 .filter(j -> "COMPLETED"
                         .equals(j.getStatus()))
                 .sorted((a, b) -> b.getCreatedAt()
                         .compareTo(a.getCreatedAt()))
-                .map(this::mapToJobResponse)
+                .collect(Collectors.toList());
+        Map<Integer, Double> acceptedQuotePrices = getAcceptedQuotePrices(jobs);
+
+        return jobs.stream()
+                .map(job -> mapToJobResponse(job, acceptedQuotePrices))
                 .collect(Collectors.toList());
     }
 
@@ -148,8 +161,23 @@ public class CustomerDashboardServiceImpl
     }
 
 
+    private Map<Integer, Double> getAcceptedQuotePrices(
+            List<Job_Requests> jobs) {
+        if (jobs.isEmpty()) {
+            return Map.of();
+        }
+
+        return quoteRepository.findByJobRequestIdInAndStatus(
+                        jobs.stream().map(Job_Requests::getId).toList(),
+                        "ACCEPTED")
+                .stream()
+                .collect(Collectors.toMap(
+                        quote -> quote.getJobRequest().getId(),
+                        Quote::getQuotedPrice));
+    }
+
     private JobRequestResponse mapToJobResponse(
-            Job_Requests job) {
+            Job_Requests job, Map<Integer, Double> acceptedQuotePrices) {
         String workerName = job.getWorker() != null
                 ? job.getWorker().getUser().getName()
                 : null;
@@ -165,6 +193,9 @@ public class CustomerDashboardServiceImpl
                 job.getBudgetAmount(),
                 job.getStatus(),
                 workerName,
+                job.getBeforeImageUrl(),
+                job.getAfterImageUrl(),
+                acceptedQuotePrices.get(job.getId()),
                 job.getCreatedAt(),
                 job.getUpdatedAt()
         );

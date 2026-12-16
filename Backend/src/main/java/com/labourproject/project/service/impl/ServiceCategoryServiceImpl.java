@@ -1,10 +1,9 @@
 package com.labourproject.project.service.impl;
 
-import com.labourproject.project.dao.ServiceCategoryRepository;
+import com.labourproject.project.repositories.ServiceCategoryRepository;
 import com.labourproject.project.dto.response.ServiceCategoryResponse;
 import com.labourproject.project.entity.ServiceCategory;
 import com.labourproject.project.service.ServiceCategoryService;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -13,8 +12,10 @@ import java.util.stream.Collectors;
 @Service
 public class ServiceCategoryServiceImpl implements ServiceCategoryService {
 
-    @Autowired
     private ServiceCategoryRepository serviceCategoryRepository;
+    public ServiceCategoryServiceImpl(ServiceCategoryRepository serviceCategoryRepository) {
+        this.serviceCategoryRepository = serviceCategoryRepository;
+    }
 
     @Override
     public List<ServiceCategoryResponse> getAllActiveCategories() {

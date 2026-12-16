@@ -210,10 +210,6 @@ export default function ServiceConnectSignup() {
       toast.error("Google OAuth is not configured in frontend environment.");
       return;
     }
-    if (!formData.phone.trim()) {
-      toast.error("Phone number is required before continuing with Google signup.");
-      return;
-    }
     if (isWorker) {
       if (!formData.tradeCategory) {
         toast.error("Please select a trade category first!");
@@ -232,12 +228,11 @@ export default function ServiceConnectSignup() {
     const pendingData = isWorker
       ? {
         role: "WORKER",
-        phone: formData.phone,
         tradeCategory: formData.tradeCategory,
         experienceYears: Number(formData.experienceYears),
         serviceArea: formData.serviceArea,
       }
-      : { role: "CUSTOMER", phone: formData.phone };
+      : { role: "CUSTOMER" };
 
     localStorage.setItem(
       "google_pending_role",
@@ -385,7 +380,7 @@ export default function ServiceConnectSignup() {
                   color: activeRole === "professional" ? "#0d1a1a" : "#5a8080",
                 }}
               >
-                Professional
+                Worker
               </button>
             </div>
           </div>

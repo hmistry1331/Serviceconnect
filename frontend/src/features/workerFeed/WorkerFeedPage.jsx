@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
   Calendar,
-  CheckCircle2,
   ChevronRight,
   Clock,
   Home as HomeIcon,
@@ -18,9 +17,10 @@ import {
   Wind,
   Hammer,
   X,
+  Image as ImageIcon,
 } from "lucide-react";
 import { useAppStore } from "../../app/store";
-import {getWorkerJobs,acceptJob,submitQuote} from "../../services/workerapi";
+import { getWorkerJobs, submitQuote } from "../../services/workerapi";
 const NAV = [
   { label: "Feed", icon: LayoutGrid, to: "/feed" },
   { label: "Schedule", icon: Calendar, to: "/schedule" },
@@ -96,11 +96,12 @@ export default function WorkerFeedPage() {
   const [hiddenIds, setHiddenIds] = useState(new Set());
   const [loadingActionIds, setLoadingActionIds] = useState(new Set());
   const [quoteDrafts, setQuoteDrafts] = useState({});
+  const [photoPreview, setPhotoPreview] = useState(null);
   const location = useLocation();
 
   const token = localStorage.getItem("token");
 
-  const fetchWorkerFeed = useCallback(async () => {
+  const fetchWorkerFeed = useCallback(async (showLoading = true) => {
     if (!token) {
       setWorkerFeedError("Please sign in as a worker to view your feed.");
       setWorkerFeedLoading(false);
@@ -108,21 +109,46 @@ export default function WorkerFeedPage() {
     }
 
     try {
-      setWorkerFeedLoading(true);
+      if (showLoading) {
+        setWorkerFeedLoading(true);
+      }
       setWorkerFeedError("");
 
       const data = await getWorkerJobs();
       setWorkerFeedJobs(Array.isArray(data) ? data : []);
     } catch (err) {
-      setWorkerFeedError(formatWorkerFeedError(err.message || "Failed to load worker feed."));
+      const message = err.response?.data?.message || err.message;
+      setWorkerFeedError(formatWorkerFeedError(message || "Failed to load worker feed."));
     } finally {
-      setWorkerFeedLoading(false);
+      if (showLoading) {
+        setWorkerFeedLoading(false);
+      }
     }
   }, [setWorkerFeedError, setWorkerFeedJobs, setWorkerFeedLoading, token]);
 
   useEffect(() => {
     fetchWorkerFeed();
   }, [fetchWorkerFeed]);
+
+  useEffect(() => {
+    if (!token) {
+      return undefined;
+    }
+
+    const refreshFeed = () => {
+      if (document.visibilityState === "visible") {
+        fetchWorkerFeed(false);
+      }
+    };
+
+    const intervalId = window.setInterval(refreshFeed, 30000);
+    document.addEventListener("visibilitychange", refreshFeed);
+
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", refreshFeed);
+    };
+  }, [fetchWorkerFeed, token]);
 
   const withActionLoading = async (jobId, fn) => {
     setLoadingActionIds((prev) => new Set(prev).add(jobId));
@@ -135,16 +161,6 @@ export default function WorkerFeedPage() {
         return next;
       });
     }
-  };
-
-  const handleAccept = async (jobId) => {
-    await withActionLoading(jobId, async () => {
-     const updatedJob = await acceptJob(jobId);
-      setWorkerFeedJobs((prev) => prev.map((job) => (job.id === jobId ? updatedJob : job)));
-      setWorkerFeedStatusMessage(`Accepted job #${jobId}.`);
-    }).catch((err) => {
-      setWorkerFeedStatusMessage(err.message || "Could not accept this job.");
-    });
   };
 
   const handleHide = (jobId) => {
@@ -183,7 +199,7 @@ export default function WorkerFeedPage() {
           job.id === jobId
             ? {
                 ...job,
-                status: "QUOTE_RECEIVED",
+                status: "QUOTES_AVAILABLE",
                 updatedAt: new Date().toISOString(),
               }
             : job
@@ -222,9 +238,8 @@ export default function WorkerFeedPage() {
     });
   }, [jobs, hiddenIds, search]);
 
-  const pendingCount = filteredJobs.filter((j) => j.status === "PENDING").length;
-  const acceptedCount = filteredJobs.filter((j) => j.status === "ACCEPTED").length;
-  const quoteReceivedCount = filteredJobs.filter((j) => j.status === "QUOTE_RECEIVED").length;
+  const openCount = filteredJobs.filter((j) => ["OPEN", "PENDING"].includes(j.status)).length;
+  const quoteReceivedCount = filteredJobs.filter((j) => j.status === "QUOTES_AVAILABLE").length;
 
   return (
     <div
@@ -344,9 +359,8 @@ export default function WorkerFeedPage() {
               <div style={{ marginTop: 12, display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(140px,1fr))", gap: 10 }}>
                 {[
                   { label: "Total", value: filteredJobs.length, color: "#fff" },
-                  { label: "Pending", value: pendingCount, color: "#e8c547" },
-                  { label: "Accepted", value: acceptedCount, color: "#34d399" },
-                  { label: "Quote Received", value: quoteReceivedCount, color: "#93c5fd" },
+                  { label: "Open", value: openCount, color: "#e8c547" },
+                  { label: "Quotes Available", value: quoteReceivedCount, color: "#93c5fd" },
                 ].map((stat) => (
                   <div key={stat.label} style={{ background: "#0a1818", border: "1px solid rgba(255,255,255,0.07)", borderRadius: 12, padding: "12px 13px" }}>
                     <p style={{ margin: 0, fontSize: 11, color: "#5b7a7a", textTransform: "uppercase", letterSpacing: "0.08em" }}>{stat.label}</p>
@@ -384,8 +398,8 @@ export default function WorkerFeedPage() {
               <section style={{ display: "grid", gap: 12 }}>
                 {filteredJobs.map((job) => {
                   const Icon = CATEGORY_ICON[job.category] || Wrench;
-                  const isPending = job.status === "PENDING";
-                  const isAccepted = job.status === "ACCEPTED";
+                  const isOpen = ["OPEN", "PENDING"].includes(job.status);
+                  const beforeImageUrl = job.beforeImageUrl || job.before_image_url;
                   const isActionLoading = loadingActionIds.has(job.id);
                   const quoteDraft = quoteDrafts[job.id] || { quotedPrice: "", message: "" };
 
@@ -426,6 +440,16 @@ export default function WorkerFeedPage() {
                         {job.description || "No description provided."}
                       </p>
 
+                      {beforeImageUrl && (
+                        <button
+                          type="button"
+                          onClick={() => setPhotoPreview({ url: beforeImageUrl, id: job.id })}
+                          style={{ marginTop: 12, display: "inline-flex", alignItems: "center", gap: 7, border: "1px solid rgba(232,197,71,0.3)", background: "rgba(232,197,71,0.08)", color: "#e8c547", borderRadius: 9, minHeight: 36, padding: "0 11px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}
+                        >
+                          <ImageIcon size={14} /> View problem photo
+                        </button>
+                      )}
+
                       <div style={{ marginTop: 12, color: "#6f9191", fontSize: 12 }}>
                         Updated: {formatDateTime(job.updatedAt)}
                       </div>
@@ -451,32 +475,9 @@ export default function WorkerFeedPage() {
                           <X size={14} /> Hide
                         </button>
 
-                        {isPending ? (
-                          <button
-                            onClick={() => handleAccept(job.id)}
-                            disabled={isActionLoading}
-                            style={{
-                              border: "none",
-                              background: "#e8c547",
-                              color: "#0d1a1a",
-                              borderRadius: 10,
-                              height: 36,
-                              padding: "0 14px",
-                              fontSize: 12,
-                              fontWeight: 800,
-                              cursor: isActionLoading ? "not-allowed" : "pointer",
-                              opacity: isActionLoading ? 0.7 : 1,
-                              display: "inline-flex",
-                              alignItems: "center",
-                              gap: 6,
-                            }}
-                          >
-                            <CheckCircle2 size={14} /> {isActionLoading ? "Accepting..." : "Accept Job"}
-                          </button>
-                        ) : null}
                       </div>
 
-                      {isAccepted ? (
+                      {isOpen ? (
                         <div
                           style={{
                             marginTop: 12,
@@ -487,7 +488,7 @@ export default function WorkerFeedPage() {
                           }}
                         >
                           <p style={{ margin: "0 0 8px", fontSize: 12, color: "#8fc3c3", textTransform: "uppercase", letterSpacing: "0.08em" }}>
-                            Submit Quote (Backend fields)
+                            Submit Quote
                           </p>
 
                           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
@@ -553,6 +554,31 @@ export default function WorkerFeedPage() {
           </main>
         </div>
       </div>
+
+      {photoPreview && (
+        <div
+          role="presentation"
+          onClick={() => setPhotoPreview(null)}
+          style={{ position: "fixed", inset: 0, zIndex: 100, display: "flex", alignItems: "center", justifyContent: "center", padding: 20, background: "rgba(2,11,11,0.86)" }}
+        >
+          <div
+            role="dialog"
+            aria-label={`Problem photo for job ${photoPreview.id}`}
+            onClick={(e) => e.stopPropagation()}
+            style={{ position: "relative", maxWidth: "min(92vw, 820px)", maxHeight: "90vh", padding: 10, background: "#071111", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 14 }}
+          >
+            <button
+              type="button"
+              aria-label="Close photo preview"
+              onClick={() => setPhotoPreview(null)}
+              style={{ position: "absolute", top: 16, right: 16, width: 34, height: 34, display: "grid", placeItems: "center", border: "1px solid rgba(255,255,255,0.2)", borderRadius: "50%", background: "rgba(2,11,11,0.75)", color: "#fff", cursor: "pointer" }}
+            >
+              <X size={17} />
+            </button>
+            <img src={photoPreview.url} alt={`Customer problem for job ${photoPreview.id}`} style={{ display: "block", maxWidth: "min(88vw, 780px)", maxHeight: "84vh", objectFit: "contain", borderRadius: 8 }} />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

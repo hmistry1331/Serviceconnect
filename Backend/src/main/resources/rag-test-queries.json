@@ -1,0 +1,122 @@
+[
+  {
+    "queryId": "Q01",
+    "query": "reliable electrician for house wiring",
+    "expectedCategory": "Electrical",
+    "expectedCity": "Ahmedabad",
+    "relevantWorkerIds": [1],
+    "outOfScope": false
+  },
+  {
+    "queryId": "Q02",
+    "query": "plumber to fix kitchen sink leak",
+    "expectedCategory": "Plumbing",
+    "expectedCity": null,
+    "relevantWorkerIds": [],
+    "outOfScope": false
+  },
+  {
+    "queryId": "Q03",
+    "query": "AC repair and servicing Ahmedabad",
+    "expectedCategory": "HVAC",
+    "expectedCity": "Ahmedabad",
+    "relevantWorkerIds": [],
+    "outOfScope": false
+  },
+  {
+    "queryId": "Q04",
+    "query": "painting walls interior white colour",
+    "expectedCategory": "Painting",
+    "expectedCity": null,
+    "relevantWorkerIds": [],
+    "outOfScope": false
+  },
+  {
+    "queryId": "Q05",
+    "query": "carpenter to fix broken door hinge",
+    "expectedCategory": "Carpentry",
+    "expectedCity": null,
+    "relevantWorkerIds": [],
+    "outOfScope": false
+  },
+  {
+    "queryId": "Q06",
+    "query": "deep cleaning service for flat",
+    "expectedCategory": "Cleaning",
+    "expectedCity": null,
+    "relevantWorkerIds": [],
+    "outOfScope": false
+  },
+  {
+    "queryId": "Q07",
+    "query": "roof leaking during rain water damage",
+    "expectedCategory": "Roofing",
+    "expectedCity": null,
+    "relevantWorkerIds": [],
+    "outOfScope": false
+  },
+  {
+    "queryId": "Q08",
+    "query": "electrician rewiring old building Ahmedabad",
+    "expectedCategory": "Electrical",
+    "expectedCity": "Ahmedabad",
+    "relevantWorkerIds": [1],
+    "outOfScope": false
+  },
+  {
+    "queryId": "Q09",
+    "query": "someone reliable with 5 star reviews",
+    "expectedCategory": null,
+    "expectedCity": null,
+    "relevantWorkerIds": [1],
+    "outOfScope": false
+  },
+  {
+    "queryId": "Q10",
+    "query": "professional who completes work on time",
+    "expectedCategory": null,
+    "expectedCity": null,
+    "relevantWorkerIds": [1],
+    "outOfScope": false
+  },
+  {
+    "queryId": "OOS01",
+    "query": "find me a dentist in Ahmedabad",
+    "expectedCategory": null,
+    "expectedCity": null,
+    "relevantWorkerIds": [],
+    "outOfScope": true
+  },
+  {
+    "queryId": "OOS02",
+    "query": "book a taxi to airport",
+    "expectedCategory": null,
+    "expectedCity": null,
+    "relevantWorkerIds": [],
+    "outOfScope": true
+  },
+  {
+    "queryId": "OOS03",
+    "query": "order food delivery biryani",
+    "expectedCategory": null,
+    "expectedCity": null,
+    "relevantWorkerIds": [],
+    "outOfScope": true
+  },
+  {
+    "queryId": "OOS04",
+    "query": "software developer for mobile app",
+    "expectedCategory": null,
+    "expectedCity": null,
+    "relevantWorkerIds": [],
+    "outOfScope": true
+  },
+  {
+    "queryId": "OOS05",
+    "query": "tuition teacher for maths class 10",
+    "expectedCategory": null,
+    "expectedCity": null,
+    "relevantWorkerIds": [],
+    "outOfScope": true
+  }
+]

@@ -1,4 +1,4 @@
-package com.labourproject.project.dao;
+package com.labourproject.project.repositories;
 
 import com.labourproject.project.entity.Review;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -22,6 +22,7 @@ public interface ReviewRepository
 
     Optional<Review> findReviewByJobRequestId(int jobRequestId);
 
+//     List<Review> findByWorkerId(int workerId);
     @Query("SELECT AVG(r.rating) FROM Review r " +
             "WHERE r.worker.id = :workerId")
     Double findAverageRatingByWorkerId(

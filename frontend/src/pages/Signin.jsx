@@ -359,7 +359,6 @@ export default function ServiceConnectSignin() {
                 email: formData.email,
                 password: formData.password,
             });
-            console.log("Login response:", data);
             setAuthSession({ token: data.token, role: data.role });
             setUserData({ username: data.name || data.username || "", email: data.email || "" });
             setStatusType("success");

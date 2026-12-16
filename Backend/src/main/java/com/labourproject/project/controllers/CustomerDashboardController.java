@@ -1,4 +1,4 @@
-package com.labourproject.project.rest;
+package com.labourproject.project.controllers;
 
 import com.labourproject.project.dto.response.*;
 import com.labourproject.project.service.CustomerDashboardService;

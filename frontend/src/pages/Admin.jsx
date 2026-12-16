@@ -504,7 +504,7 @@ function JobsSection() {
               <tr>
                 <TH>ID</TH><TH>Customer</TH><TH>Category</TH>
                 <TH style={{ maxWidth: 220 }}>Description</TH>
-                <TH>Location</TH><TH>Budget</TH><TH>Status</TH>
+                <TH>Location</TH><TH>Budget / Agreed</TH><TH>Status</TH>
                 <TH>Worker</TH><TH>Created</TH>
               </tr>
               </thead>
@@ -530,7 +530,11 @@ function JobsSection() {
                       </TD>
                       <TD style={{ color: "#5a8080", fontSize: 12 }}>{j.location || j.city || "—"}</TD>
                       <TD style={{ color: "#e8c547", fontWeight: 700 }}>
-                        {j.budgetAmount ? `₹${Number(j.budgetAmount).toLocaleString("en-IN")}` : "—"}
+                        {j.agreedAmount != null
+                          ? `₹${Number(j.agreedAmount).toLocaleString("en-IN")}`
+                          : j.budgetAmount
+                            ? `₹${Number(j.budgetAmount).toLocaleString("en-IN")}`
+                            : "—"}
                       </TD>
                       <TD><StatusPill status={j.status} /></TD>
                       <TD style={{ color: "#5a8080" }}>{j.workerName || <span style={{ color: "#2a4040" }}>Unassigned</span>}</TD>

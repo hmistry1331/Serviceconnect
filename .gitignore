@@ -6,17 +6,25 @@ Thumbs.db
 .vscode/
 .idea/
 .github/
+.cph/
+*.iml
+
 # Logs
 *.log
 
 # Environment files
 .env
 .env.*
+!.env.example
 
-# Node/npm leftovers (safe even if frontend is removed)
+# Java / Maven build outputs
+target/
+*.class
+
+# Node/npm leftovers
 node_modules/
 npm-debug.log*
 
-# Build outputs at repo root
+# Build outputs
 dist/
 build/

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   Wrench, Zap, Wind, Hammer, Paintbrush, SprayCan, Home as HomeIcon,
   LayoutGrid, Briefcase, Star, LogOut, MapPin, Clock, IndianRupee,
@@ -24,7 +24,10 @@ const DASH_THEME = SC_THEME;
 
 /* ─── Status colours updated for light bg ─── */
 const STATUS_META = {
+  OPEN: { bg: "rgba(232,197,71,0.12)", border: "rgba(232,197,71,0.35)", color: "#e8c547", label: "Open for Quotes" },
   PENDING: { bg: "rgba(232,197,71,0.12)", border: "rgba(232,197,71,0.35)", color: "#e8c547", label: "Pending" },
+  QUOTES_AVAILABLE: { bg: "rgba(147,197,253,0.16)", border: "rgba(147,197,253,0.4)", color: "#93c5fd", label: "Quotes Available" },
+  ASSIGNED: { bg: "rgba(111,148,148,0.16)", border: "rgba(111,148,148,0.4)", color: "#b7d0d0", label: "Worker Assigned" },
   ACTIVE: { bg: "rgba(111,148,148,0.16)", border: "rgba(111,148,148,0.4)", color: "#b7d0d0", label: "Active" },
   IN_PROGRESS: { bg: "rgba(111,148,148,0.16)", border: "rgba(111,148,148,0.4)", color: "#b7d0d0", label: "In Progress" },
   COMPLETED: { bg: "rgba(111,148,148,0.16)", border: "rgba(111,148,148,0.4)", color: "#b7d0d0", label: "Completed" },
@@ -214,7 +217,7 @@ function JobTable({ jobs, role, onViewImage }) {
           <TH>#</TH><TH>Category</TH><TH>Description</TH>
           {role === "WORKER" && <TH>Customer</TH>}
           {role === "CUSTOMER" && <TH>Worker</TH>}
-          <TH>Location</TH><TH>Budget</TH><TH>Status</TH><TH>Created</TH>
+          <TH>Location</TH><TH>Budget / Agreed</TH><TH>Status</TH><TH>Created</TH>
         </tr>
       </thead>
       <tbody>
@@ -253,7 +256,7 @@ function JobTable({ jobs, role, onViewImage }) {
                   <span style={{ fontSize: 12, color: DASH_THEME.muted }}>{j.city || j.location || "—"}</span>
                 </div>
               </TD>
-              <TD style={{ color: DASH_THEME.accent, fontWeight: 700, fontSize: 13 }}>{fmtAmt(j.budgetAmount)}</TD>
+              <TD style={{ color: DASH_THEME.accent, fontWeight: 700, fontSize: 13 }}>{fmtAmt(j.agreedAmount ?? j.budgetAmount)}</TD>
               <TD><StatusPill status={j.status} /></TD>
               <TD style={{ color: DASH_THEME.muted, fontSize: 12 }}>{fmtDate(j.createdAt)}</TD>
             </tr>
@@ -736,13 +739,14 @@ function Sidebar({ role, activeTab, setActiveTab, name, profileImageUrl, onPrevi
    ROOT DASHBOARD — logic unchanged
 ══════════════════════════════════════════════ */
 export default function Dashboard() {
+  const [searchParams] = useSearchParams();
   const rawRole = (localStorage.getItem("role") || "").toUpperCase();
   const role = rawRole.includes("WORKER") || rawRole.includes("PROFESSIONAL")
     ? "WORKER"
     : rawRole.includes("CUSTOMER") || rawRole.includes("USER")
       ? "CUSTOMER"
       : null;
-  const [activeTab, setActiveTab] = useState("overview");
+  const [activeTab, setActiveTab] = useState(() => searchParams.get("tab") === "jobs" ? "jobs" : "overview");
   const [summary, setSummary] = useState(null);
   const [sumLoading, setSumLoading] = useState(true);
   const [sumError, setSumError] = useState("");
